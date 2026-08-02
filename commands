@@ -1,0 +1,60 @@
+# ======== Trading Bot Command Sheet ========
+
+# 1. ENVIRONMENT SETUP (ALWAYS RUN FIRST)
+cd /home/karthik/Documents/LBP
+source venv/bin/activate
+
+# ==========================================
+#         TRAINING COMMANDS
+# ==========================================
+
+# 2. TRAIN MODELS (for specific tickers)
+# Trains the neural network on interval data
+python screener_train.py --tickers IFCI.NS --model_type lstm
+python screener_train.py --tickers VMART.NS HDFCBANK.NS --model_type deep_rnn
+
+# 3. TRAIN ALL MODELS IN WATCHLIST (LSTM & Deep RNN)
+# Retrains every ticker in config.py WATCHLIST for both architectures
+python screener_train.py --model_type both
+bash train_all.sh
+
+# ==========================================
+#         PREDICTION / ALLOCATION
+# ==========================================
+
+# 4. DAILY PORTFOLIO GENERATION
+# Get suggestions on which stocks to buy with your capital
+python allocate_funds.py --capital 5000                                          # Runs BOTH models (default)
+python allocate_funds.py --capital 1000 --model_type lstm                        # LSTM only
+python allocate_funds.py --capital 5000 --tickers IFCI.NS IDEA.NS --model_type deep_rnn  # Deep RNN only
+
+# 5. PRECISE STOCK FORECASTING (Side-by-side comparison)
+# See the exact predicted target price and time for a specific stock for both models
+python predict_tomorrow.py --ticker IFCI.NS
+python predict_tomorrow.py --ticker OLAELEC.NS
+
+# 6. PREDICT PRICES AT SPECIFIC TIMES
+# Get predicted price at 11 AM, 2 PM, and 3:30 PM for the next trading day
+python predict_specific_times.py
+
+# ==========================================
+#         MAINTENANCE & BACKTESTING
+# ==========================================
+
+# 7. BACKTESTING
+# Verify how the strategy performs over historical data
+python backtest.py --ticker OLAELEC.NS --model_type lstm
+python backtest.py --ticker OLAELEC.NS --model_type deep_rnn
+
+# 8. QUICK TICKER LOOKUP
+# Check the price and market cap of ANY stock without training
+python -c "import yfinance as yf; t = yf.Ticker('PNB.NS'); info = t.info; print(f'\n{info.get(\'shortName\')} Price: Rs {info.get(\'currentPrice\')}\nMarket Cap: Rs {info.get(\'marketCap\'):,}\n')"
+
+# ==========================================
+#         FULL PIPELINE (NUCLEAR OPTION)
+# ==========================================
+
+# 9. WIPE ALL OLD MODELS AND RETRAIN EVERYTHING FROM SCRATCH
+# Use this when you change INTERVAL or LOOK_BACK in config.py
+rm -f data/historical/* models/lstm/* models/deep_rnn/* models/scalers/* plots/losses/*
+bash train_all.sh

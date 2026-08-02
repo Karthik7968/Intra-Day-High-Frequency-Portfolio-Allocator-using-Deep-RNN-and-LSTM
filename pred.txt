@@ -1,0 +1,44 @@
+
+--- Predicting Next Candle Price for ABVL.BO ---
+Fetching recent market data for ABVL.BO from Yahoo Finance...
+Fetching intraday data for ABVL.BO (Interval: 1h)...
+Loading pre-trained model...
+Generating deep learning prediction (140 steps ahead)...
+
+==================================================
+      ASSET FORECAST ENGINE : ABVL.BO
+==================================================
+Last Market Tick:         2026-04-09 13:15 IST
+Current Price:            Rs 8.91
+--------------------------------------------------
+PREDICTED TARGET TIME:    2026-05-07 13:15 IST
+Predicted Price:          Rs 8.60
+Expected Gain/Loss:       Rs -0.31 (-3.44%)
+
+❤️  MODEL RECOMMENDATION:  SELL / SHORT / AVOID 📉
+==================================================
+
+* Disclaimer: This is an experimental intra-day hourly projection.
+  Do not base actual financial decisions on this output.
+
+--- Predicting Next Candle Price for OLAELEC.NS ---
+Fetching recent market data for OLAELEC.NS from Yahoo Finance...
+Fetching intraday data for OLAELEC.NS (Interval: 1h)...
+Loading pre-trained model...
+Generating deep learning prediction (140 steps ahead)...
+
+==================================================
+      ASSET FORECAST ENGINE : OLAELEC.NS
+==================================================
+Last Market Tick:         2026-04-09 13:15 IST
+Current Price:            Rs 34.96
+--------------------------------------------------
+PREDICTED TARGET TIME:    2026-05-07 13:15 IST
+Predicted Price:          Rs 47.95
+Expected Gain/Loss:       +Rs 12.99 (+37.16%)
+
+🔥 MODEL RECOMMENDATION:  BUY / LONG POSITION 📈
+==================================================
+
+* Disclaimer: This is an experimental intra-day hourly projection.
+  Do not base actual financial decisions on this output.

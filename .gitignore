@@ -1,0 +1,13 @@
+__pycache__/
+venv/
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.nlo
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+.DS_Store

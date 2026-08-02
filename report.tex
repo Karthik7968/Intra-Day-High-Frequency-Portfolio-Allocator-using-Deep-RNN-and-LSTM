@@ -1,0 +1,429 @@
+\documentclass[12pt, a4paper, oneside]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{graphicx}
+\usepackage{geometry}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\geometry{a4paper, margin=1in}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{fancyhdr}
+\usepackage{tocloft}
+\usepackage{nomencl}
+
+\makenomenclature
+
+% Formatting
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\thepage}
+\fancyhead[L]{\leftmark}
+
+\begin{document}
+
+% -------------------------------------------------------------
+% COVER PAGE
+% -------------------------------------------------------------
+\begin{titlepage}
+    \begin{center}
+        \vspace*{3cm}
+        
+        \Huge
+        \textbf{Intra-Day High-Frequency Portfolio Allocator using Deep RNN and LSTM}
+        
+        \vspace{2cm}
+        
+        \Large
+        \textbf{Project Report}
+        
+        \vspace{1.5cm}
+        
+        \Large
+        \textbf{Group 59}\\
+        \vspace{0.5cm}
+        M.Karthik -- 23114064\\
+        R.Nikhil Kumar -- 23114085
+        
+        \vfill
+        
+
+        
+    \end{center}
+\end{titlepage}
+
+% -------------------------------------------------------------
+% ABSTRACT
+% -------------------------------------------------------------
+\pagenumbering{roman}
+\begin{abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+The forecasting of stock market price movements remains one of the most challenging problems in financial engineering due to the inherently noisy, volatile, and non-linear nature of market data. This project presents an end-to-end automated trading and portfolio allocation framework optimized for the National Stock Exchange (NSE) of India. Our system employs state-of-the-art Deep Learning techniques, specifically Long Short-Term Memory (LSTM) networks and Bidirectional Deep Recurrent Neural Networks (Deep RNN). By ingesting intraday historical market data alongside technical indicators (such as RSI, MACD, and Bollinger Bands), the models predict future price movements over a 35-hour forecasting horizon. A custom portfolio allocation algorithm dynamically evaluates prospective yield profiles across a curated watchlist and automatically recommends capital distributions to maximize short-term returns. Experimental results demonstrate that bidirectional architectural variants successfully capture both historical and future temporal contexts, establishing robust foundations for algorithmic high-frequency intraday trading.
+\end{abstract}
+
+% -------------------------------------------------------------
+% TABLE OF CONTENTS AND ABBREVIATIONS
+% -------------------------------------------------------------
+\tableofcontents
+\clearpage
+
+\addcontentsline{toc}{chapter}{List of Abbreviations}
+\chapter*{List of Abbreviations}
+\begin{itemize}
+    \item \textbf{RNN}: Recurrent Neural Network
+    \item \textbf{LSTM}: Long Short-Term Memory
+    \item \textbf{NSE}: National Stock Exchange of India
+    \item \textbf{RSI}: Relative Strength Index
+    \item \textbf{MACD}: Moving Average Convergence Divergence
+    \item \textbf{BB}: Bollinger Bands
+    \item \textbf{SMA/EMA}: Simple / Exponential Moving Average
+\end{itemize}
+\clearpage
+
+\pagenumbering{arabic}
+
+% -------------------------------------------------------------
+% CHAPTER 1: INTRODUCTION
+% -------------------------------------------------------------
+\chapter{Introduction}
+\section{Topic Summary}
+Financial markets are dynamic ecosystems where asset prices fluctuate rapidly in response to a multitude of economic indicators, investor sentiments, and global events. Algorithmic trading relies on quantitative methods to systematically analyze these price shifts and execute trades at high speeds \cite{nelson2017stock}. Within this domain, predicting short-term intraday price changes is highly sought after by traders attempting to capture localized market inefficiencies. 
+
+This project explores the application of Deep Learning to intraday stock price forecasting. We focus on Recurrent Neural Networks (RNNs) and their advanced variants---Long Short-Term Memory (LSTM) and Bidirectional LSTMs---which are specifically designed to analyze time-series data. 
+
+\section{Our Contributions}
+Our primary contributions in this report are:
+\begin{enumerate}
+    \item \textbf{End-to-End Pipeline Formulation:} We have built a complete, fully autonomous data ingestion and preprocessing pipeline that retrieves 1-hour resolution data from the NSE, computes advanced technical indicators, and normalizes the input tensors for deep learning models.
+    \item \textbf{Model Architecture Design and Comparison:} We implemented and compared a multi-layered Stacked LSTM network with a Deep Bidirectional RNN. We tuned hyperparameters such as a look-back window of 105 hours (approximately 15 trading days) to forecast the ensuing 35 hours.
+    \item \textbf{Automated Portfolio Allocator:} We engineered a custom capital allocation algorithm that ranks forecasted assets by their expected percentage upside. Given an arbitrary base capital (e.g., \textcurrency 1,00,000), the system outputs fractional share distributions dynamically, weighting capital optimally (e.g., 60/40 or 50/30/20 depending on optimal asset availability).
+\end{enumerate}
+
+% -------------------------------------------------------------
+% CHAPTER 2: PRELIMINARIES
+% -------------------------------------------------------------
+\chapter{Preliminaries and Background}
+
+This chapter establishes the foundational mathematical and theoretical concepts that underpin the automated trading system. It begins by formalizing the structure of time-series data and essential technical indicators, which serve as the primary features for our predictive models. Furthermore, it delves into the mechanics of Recurrent Neural Networks (RNNs) and Long Short-Term Memory (LSTM) networks, explaining how these architectures overcome the limitations of traditional neural networks in capturing long-term sequential dependencies. Finally, it reviews relevant literature to contextualize our approach within the broader landscape of algorithmic trading.
+
+\section{Basic Definitions}
+\begin{itemize}
+    \item \textbf{Time Series:} A sequence of data points indexed in time order. Let $P = \{p_1, p_2, \dots, p_t\}$ be the historical prices up to time $t$.
+    \item \textbf{Look-Back Window:} The fixed number of past observations $W$ utilized to predict the future state $t+k$. In our system, $W = 105$.
+    \item \textbf{Technical Indicators:} Mathematical calculations based on historical price and volume. 
+    \begin{itemize}
+        \item \textbf{RSI (Relative Strength Index):} A momentum oscillator measuring the speed and change of price movements.
+        \item \textbf{MACD:} A trend-following momentum indicator showing the relationship between two moving averages.
+    \end{itemize}
+\end{itemize}
+
+\section{Recurrent Neural Networks (RNN) and LSTM}
+Traditional feed-forward neural networks assume all inputs are independent. RNNs introduce loops, allowing information to persist. However, standard RNNs suffer from the vanishing gradient problem \cite{bengio1994learning}, making it difficult to learn long-term dependencies. LSTMs \cite{hochreiter1997lstm} solve this by introducing a cell state $C_t$ and three regulating gates (Forget, Input, and Output gates).
+
+The equations governing an LSTM cell are:
+\begin{align}
+    f_t &= \sigma(W_f \cdot [h_{t-1}, x_t] + b_f) \\
+    i_t &= \sigma(W_i \cdot [h_{t-1}, x_t] + b_i) \\
+    \tilde{C}_t &= \tanh(W_C \cdot [h_{t-1}, x_t] + b_C) \\
+    C_t &= f_t * C_{t-1} + i_t * \tilde{C}_t \\
+    o_t &= \sigma(W_o \cdot [h_{t-1}, x_t] + b_o) \\
+    h_t &= o_t * \tanh(C_t)
+\end{align}
+
+\section{Related Work}
+Numerous studies have applied machine learning to stock prediction. Early works heavily relied on Support Vector Machines (SVMs) and Random Forests. More recently, deep learning has taken precedence. Fischer and Krauss \cite{fischer2018deep} demonstrated that LSTM networks outperform random forests and standard deep nets in the S\&P 500. Nelson et al.\ \cite{nelson2017stock} further validated the effectiveness of LSTMs for predicting stock market price movements. Additionally, bidirectional models \cite{schuster1997bidirectional, graves2005bidirectional} have been shown to capture future context recursively, providing superior localized feature extraction for volatile datasets.
+
+% -------------------------------------------------------------
+% CHAPTER 3: DATA PIPELINE
+% -------------------------------------------------------------
+\chapter{Data Ingestion and Feature Engineering}
+
+This chapter details the robust, automated data pipeline engineered to feed high-quality, actionable information into the deep learning models. It outlines the complete workflow starting from the autonomous ingestion of raw, intra-day historical price data for National Stock Exchange (NSE) equities via financial APIs. It further explains the crucial step of feature engineering, where raw prices are transformed into a rich multi-variate dataset by computing momentum and trend-following technical indicators. Finally, it describes the preprocessing phase, including MinMax normalization and sliding window sequence generation, required to format the data for the neural networks.
+
+\section{Data Collection}
+We gather intra-day historical data at a 1-hour resolution for a predefined watchlist of NSE equities (e.g., OLAELEC.NS, RELIANCE.NS, IRFC.NS). Using financial APIs, we extract the maximum permitted historical span of 730 days. This yields a robust dataset capturing a wide range of market conditions.
+
+\section{Feature Extraction}
+Relying solely on closing prices provides limited context to the neural network. We compute and append several technical indicators \cite{wilder1978new, bollinger2002bands}:
+\begin{itemize}
+    \item Normalized Volume
+    \item 14-period RSI
+    \item MACD Histogram
+    \item Bollinger Bands Percentage
+    \item 20-period Simple Moving Average (SMA)
+    \item 12-period Exponential Moving Average (EMA)
+\end{itemize}
+
+\section{Preprocessing}
+The multi-variate dataset is normalized using a MinMax Scaler \cite{pedregosa2011scikit} to bound all features within the range $[0, 1]$. We then apply a sliding window algorithm to generate input sequences of length $W=105$. An 80-20 train-test split ensures out-of-sample validation during training.
+
+
+
+% -------------------------------------------------------------
+% CHAPTER 4: MODEL ARCHITECTURE
+% -------------------------------------------------------------
+\chapter{LSTM and Deep RNN Architectures}
+
+This chapter explores the core predictive engine of the project, detailing the design, implementation, and rationale behind the selected deep learning models. It contrasts two primary neural network architectures developed for this system: a progressive Stacked LSTM framework and a more sophisticated Bidirectional Deep RNN model. The chapter breaks down the layer-by-layer construction of these models, explaining the role of specific components like dropout layers for regularization and dense output layers, and how they iteratively process time-series sequences to forecast future asset price fluctuations.
+
+\section{Stacked LSTM Framework}
+The base model comprises a Stacked LSTM architecture designed to progressively extract higher-level temporal abstractions. The network consists of:
+\begin{itemize}
+    \item An initial LSTM layer with 128 units returning sequences.
+    \item A subsequent LSTM layer with 128 units returning final vector states.
+    \item Dropout layers \cite{srivastava2014dropout} (rate = 0.2) after each recurrent layer to mitigate overfitting.
+    \item A Dense layer (64 units) feeding into a single scalar output node, representing the scaled percentage change prediction.
+\end{itemize}
+
+\section{Bidirectional Deep RNN Framework}
+To improve performance, we implemented a Bidirectional architecture \cite{schuster1997bidirectional}. Bidirectional LSTMs process the sequence data in both forward and backward directions, concatenating the hidden states. The resulting network contains:
+\begin{itemize}
+    \item Two Bidirectional LSTM layers (128 units each) returning sequences.
+    \item A final Bidirectional LSTM layer (64 units).
+    \item Dropout layers ensuring robust regularization.
+\end{itemize}
+Both networks are optimized using the Adam optimizer \cite{kingma2015adam} against a Mean Squared Error (MSE) loss function. All models are implemented using the Keras deep learning library \cite{chollet2015keras}.
+
+\section{Batch Training Orchestration}
+To manage the training of both architectures across the entire asset watchlist, a centralized batch training script (\texttt{screener\_train.py}) orchestrates the end-to-end workflow. For each ticker in the watchlist, the script sequentially executes the following pipeline:
+\begin{enumerate}
+    \item Fetches intraday historical data via the financial API.
+    \item Performs feature engineering (RSI, MACD, Bollinger Bands, SMA, EMA).
+    \item Applies MinMax scaling across all feature columns and persists the fitted scaler to disk for consistent inference during prediction and backtesting.
+    \item Generates sliding-window input sequences with percentage-change targets.
+    \item Splits the data into training (80\%) and testing (20\%) sets.
+    \item Builds and trains the selected model architecture (LSTM, Deep RNN, or both).
+    \item Saves the trained model weights and generates training/validation loss plots.
+\end{enumerate}
+The script supports command-line arguments for selective ticker training (\texttt{--tickers}) and model type selection (\texttt{--model\_type}), enabling both full batch retraining and targeted single-asset updates. A companion shell script (\texttt{train\_all.sh}) wraps this orchestrator to provide a one-command retraining interface for the complete system.
+
+
+
+% -------------------------------------------------------------
+% CHAPTER 5: ALLOCATION AND EXPERIMENTS
+% -------------------------------------------------------------
+\chapter{Portfolio Allocation Strategy and Results}
+
+This chapter explains how the continuous price forecasts generated by our deep learning architectures are translated into a systematic and automated trading strategy. Drawing on the foundational principles of modern portfolio theory \cite{markowitz1952portfolio}, it details the iterative mechanics of future interval prediction, where the system simulates rolling forward in time to project prices across a 35-hour horizon. Subsequently, it breaks down the custom capital allocation algorithm, which dynamically evaluates these forecasts, identifies optimal entry and exit points, and mathematically distributes base capital across a watchlist to maximize potential yield. The chapter concludes with an analysis of the experimental results and the practical efficacy of the strategy.
+
+\section{Future Interval Prediction}
+Once trained, the models are utilized to iteratively predict prices 35 hours into the future. Because technical indicators depend on past prices, our algorithm dynamically appends the newly predicted price to the historical tensor and recomputes the indicators in a moving window before the next forward pass.
+
+\section{Capital Allocation Algorithm}
+The system automatically evaluates the forecasted yield for each ticker on the watchlist. The algorithm isolates the optimal "global exit" and the lowest "dip entry" within the forecasted horizon. Assets are ranked by expected percentage return. 
+Given a default capital of \textcurrency 1,00,000, funds are weighted automatically:
+\begin{itemize}
+    \item 1 Pick: 100\% capital allocation.
+    \item 2 Picks: 60\% to the primary, 40\% to the secondary.
+    \item 3+ Picks: 50\%, 30\%, 20\% distribution among the top three assets.
+\end{itemize}
+
+An example of the terminal output generated by the allocation engine is shown below:
+
+\begin{verbatim}
+==================================================
+  INTRA-DAY HF PORTFOLIO ALLOCATOR (LSTM)
+==================================================
+
+PRIORITY 1: IRFC.NS (+6.90% Upside)
+  - Recommended Entry: Buy 23.58 shares for Rs 106.01 on [IMMEDIATELY NOW]
+  - Target Exit:       Sell on [May 15 (Fri) at 15:15]
+  - Exit Valuation:    Rs 113.32
+
+PRIORITY 2: JPPOWER.NS (+3.88% Upside)
+  - Recommended Entry: Buy 78.91 shares for Rs 19.01 on [IMMEDIATELY NOW]
+  - Target Exit:       Sell on [May 15 (Fri) at 15:15]
+  - Exit Valuation:    Rs 19.75
+
+PRIORITY 3: UCOBANK.NS (+2.36% Upside)
+  - Recommended Entry: Buy 37.33 shares for Rs 26.79 on [IMMEDIATELY NOW]
+  - Target Exit:       Sell on [May 15 (Fri) at 15:15]
+  - Exit Valuation:    Rs 27.42
+
+--------------------------------------------------
+Other Screened Assets:
+  - OLAELEC.NS: Expected Max Return 1.64%
+  - IDEA.NS: Expected Max Return 0.97%
+  - SOUTHBANK.NS: Expected Max Return 0.43%
+  - YESBANK.NS: Expected Max Return 0.23%
+  - RELIANCE.NS: Expected Max Return 0.00%
+
+==================================================
+  INTRA-DAY HF PORTFOLIO ALLOCATOR (DEEP_RNN)
+==================================================
+
+PRIORITY 1: IRFC.NS (+5.73% Upside)
+  - Recommended Entry: Buy 23.58 shares for Rs 106.01 on [IMMEDIATELY NOW]
+  - Target Exit:       Sell on [May 15 (Fri) at 15:15]
+  - Exit Valuation:    Rs 112.08
+
+PRIORITY 2: JPPOWER.NS (+4.35% Upside)
+  - Recommended Entry: Buy 78.91 shares for Rs 19.01 on [IMMEDIATELY NOW]
+  - Target Exit:       Sell on [May 15 (Fri) at 15:15]
+  - Exit Valuation:    Rs 19.84
+
+PRIORITY 3: IDEA.NS (+2.83% Upside)
+  - Recommended Entry: Buy 89.05 shares for Rs 11.23 on [IMMEDIATELY NOW]
+  - Target Exit:       Sell on [May 15 (Fri) at 15:15]
+  - Exit Valuation:    Rs 11.55
+
+--------------------------------------------------
+Other Screened Assets:
+  - OLAELEC.NS: Expected Max Return 1.51%
+  - YESBANK.NS: Expected Max Return 1.31%
+  - UCOBANK.NS: Expected Max Return 1.09%
+  - SOUTHBANK.NS: Expected Max Return 0.07%
+  - RELIANCE.NS: Expected Max Return 0.00%
+
+==================================================
+     SIDE-BY-SIDE MODEL COMPARISON 
+==================================================
+Ticker              LSTM Return  Deep RNN Return
+--------------------------------------------------
+IDEA.NS                  +0.97%           +2.83%
+IRFC.NS                  +6.90%           +5.73%
+JPPOWER.NS               +3.88%           +4.35%
+OLAELEC.NS               +1.64%           +1.51%
+RELIANCE.NS              -0.17%           -0.91%
+SOUTHBANK.NS             +0.28%           -0.03%
+UCOBANK.NS               +2.36%           +1.09%
+YESBANK.NS               +0.23%           +1.31%
+==================================================
+\end{verbatim}
+
+\section{Experimental Evaluation}
+Our validation tests reveal that the Bidirectional RNN exhibits a smoother, more conservative forecast during high volatility, while the standard LSTM reacts more sharply to recent momentum shifts. The automated pipeline successfully filters out unfavorable assets (predicting a loss or minimal gain) and suggests concrete entry and exit prices.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{plots/losses/loss_plot_RELIANCE.NS.png}
+    \caption{Training and Validation Loss over Epochs for RELIANCE.NS}
+    \label{fig:loss_reliance}
+\end{figure}
+
+\section{Backtesting Framework}
+To rigorously validate the predictive models against historical market data, we implemented a backtesting engine (\texttt{backtest.py}) built on the \texttt{Backtrader} framework \cite{backtrader}. The backtester simulates real-world trading conditions by replaying historical price data through a custom strategy class (\texttt{LSTMStrategy}) that mirrors the live inference pipeline.
+
+At each time step, the strategy:
+\begin{enumerate}
+    \item Extracts the most recent look-back window ($W = 105$ hours) of multi-variate features from the historical dataset.
+    \item Applies the persisted MinMax scaler to normalize the input window.
+    \item Feeds the scaled tensor through the trained model to obtain a predicted percentage change.
+    \item Converts the prediction to an expected future price and compares it against the current price.
+    \item Executes a \textbf{buy} signal if the predicted price exceeds the current price by more than 0.1\% (to filter market noise), or a \textbf{sell} signal if the predicted price falls below the current price by the same margin.
+\end{enumerate}
+
+The simulation initializes with a virtual portfolio of \textcurrency 10,000 and incorporates realistic transaction costs (0.1\% commission per trade). Upon completion, the framework reports key performance metrics:
+\begin{itemize}
+    \item \textbf{Sharpe Ratio} \cite{sharpe1994ratio}\textbf{:} Measures the risk-adjusted return of the strategy, quantifying the excess return per unit of portfolio volatility.
+    \item \textbf{Maximum Drawdown:} Captures the largest peak-to-trough decline in portfolio value, indicating the worst-case capital erosion during the simulation period.
+\end{itemize}
+The backtester supports both LSTM and Deep RNN models via the \texttt{--model\_type} argument and generates candlestick-style equity curve plots for visual inspection of trade entry and exit points.
+
+% -------------------------------------------------------------
+% CHAPTER 6: CONCLUSION
+% -------------------------------------------------------------
+\chapter{Conclusion and Future Work}
+
+\section{Conclusion}
+This report presented a comprehensive, automated system for intraday stock price forecasting and portfolio allocation. By combining the temporal feature extraction capabilities of LSTM and Bidirectional RNN architectures with robust technical indicators, we developed a system capable of identifying short-term inefficiencies in the NSE. The integration of a dynamic allocator successfully abstracts the complex trading logistics into actionable recommendations.
+
+\section{Future Work}
+Future enhancements to the system will involve:
+\begin{itemize}
+    \item \textbf{Integration of Alternative Data:} Including real-time sentiment analysis from financial news or social media APIs to capture non-quantitative market drivers.
+    \item \textbf{Transformer Architectures:} Experimenting with Time-Series Transformers (e.g., Informer or Autoformer) to handle longer sequences more efficiently.
+    \item \textbf{Live Trading Execution:} Bridging the allocation recommendations directly to a broker API (like Zerodha Kite) to execute trades autonomously, closing the loop of algorithmic trading.
+\end{itemize}
+
+% -------------------------------------------------------------
+% BIBLIOGRAPHY
+% -------------------------------------------------------------
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliography}
+
+\bibitem{hochreiter1997lstm}
+Hochreiter, S.\ and Schmidhuber, J. (1997).
+\textit{Long Short-Term Memory}.
+Neural Computation, 9(8), 1735--1780.
+\url{https://doi.org/10.1162/neco.1997.9.8.1735}
+
+\bibitem{schuster1997bidirectional}
+Schuster, M.\ and Paliwal, K.\,K. (1997).
+\textit{Bidirectional Recurrent Neural Networks}.
+IEEE Transactions on Signal Processing, 45(11), 2673--2681.
+\url{https://doi.org/10.1109/78.650093}
+
+\bibitem{fischer2018deep}
+Fischer, T.\ and Krauss, C. (2018).
+\textit{Deep Learning with Long Short-Term Memory Networks for Financial Market Predictions}.
+European Journal of Operational Research, 270(2), 654--669.
+\url{https://doi.org/10.1016/j.ejor.2017.11.054}
+
+\bibitem{srivastava2014dropout}
+Srivastava, N., Hinton, G., Krizhevsky, A., Sutskever, I.\ and Salakhutdinov, R. (2014).
+\textit{Dropout: A Simple Way to Prevent Neural Networks from Overfitting}.
+Journal of Machine Learning Research, 15(56), 1929--1958.
+
+\bibitem{kingma2015adam}
+Kingma, D.\,P.\ and Ba, J. (2015).
+\textit{Adam: A Method for Stochastic Optimization}.
+In Proceedings of the 3rd International Conference on Learning Representations (ICLR).
+
+\bibitem{wilder1978new}
+Wilder, J.\,W. (1978).
+\textit{New Concepts in Technical Trading Systems}.
+Trend Research.
+
+\bibitem{bollinger2002bands}
+Bollinger, J. (2002).
+\textit{Bollinger on Bollinger Bands}.
+McGraw-Hill.
+
+\bibitem{chollet2015keras}
+Chollet, F.\ et al. (2015).
+\textit{Keras}.
+\url{https://keras.io}
+
+\bibitem{backtrader}
+Backtrader [Computer software].
+\url{https://www.backtrader.com/}
+
+\bibitem{bengio1994learning}
+Bengio, Y., Simard, P.\ and Frasconi, P. (1994).
+\textit{Learning Long-Term Dependencies with Gradient Descent is Difficult}.
+IEEE Transactions on Neural Networks, 5(2), 157--166.
+\url{https://doi.org/10.1109/72.279181}
+
+\bibitem{graves2005bidirectional}
+Graves, A.\ and Schmidhuber, J. (2005).
+\textit{Framewise Phoneme Classification with Bidirectional LSTM and Other Neural Network Architectures}.
+Neural Networks, 18(5--6), 602--610.
+\url{https://doi.org/10.1016/j.neunet.2005.06.042}
+
+\bibitem{nelson2017stock}
+Nelson, D.\,M.\,Q., Pereira, A.\,C.\,M.\ and de Oliveira, R.\,A. (2017).
+\textit{Stock Market's Price Movement Prediction with LSTM Neural Networks}.
+In 2017 International Joint Conference on Neural Networks (IJCNN), 1419--1426.
+
+\bibitem{markowitz1952portfolio}
+Markowitz, H. (1952).
+\textit{Portfolio Selection}.
+The Journal of Finance, 7(1), 77--91.
+\url{https://doi.org/10.1111/j.1540-6261.1952.tb01525.x}
+
+\bibitem{sharpe1994ratio}
+Sharpe, W.\,F. (1994).
+\textit{The Sharpe Ratio}.
+The Journal of Portfolio Management, 21(1), 49--58.
+\url{https://doi.org/10.3905/jpm.1994.409501}
+
+\bibitem{pedregosa2011scikit}
+Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M.\ and Duchesnay, E. (2011).
+\textit{Scikit-learn: Machine Learning in Python}.
+Journal of Machine Learning Research, 12, 2825--2830.
+
+\end{thebibliography}
+
+\end{document}
